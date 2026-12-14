@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Focus 2027 설치 계획 3D</title>
+<meta name="claude:search" content="《Focus 2027: Painting Elsewhere》 5인 그룹전의 작품 설치 계획을 보여 주는 갤러리 전시장 3D 시뮬레이션입니다. 작가별 출품작 목록에서 작품을 누르면 해당 위치로 이동합니다. 평면도를 바탕으로 만든 인터랙티브 3D 공간 모델로, 조감·평면·워크스루 시점으로 둘러보고, 기둥·벽·가벽·계단·엘리베이터·안내데스크·카리프트·유리 중정 같은 구조 요소를 눌러 치수를 확인하고, 작품 이동을 켜면 벽에 건 작품과 바닥 작품을 끌어서 옮겨 볼 수 있습니다. 흰 벽과 회색 콘크리트 바닥의 화이트큐브 전시장을 단순한 매스로 표현한 건축 볼륨 모델입니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+/* VOICE work: 공간 검토용 도구, 조용하고 정확하게
+   IDEA 갤러리 화이트큐브 모형(흰 벽, 콘크리트 바닥, 어두운 노출 천장)
+   PICTURE 화면 전체를 채우는 3D 볼륨 모델, 도면 그리드 A–D / 1–4 표시
+   COLOUR 흰색 UI, 먹색 텍스트, 장면은 짙은 회색 배경 + 흰 벽, 선택 표시만 레드
+   TYPE Pretendard 하나, 굵기로 위계
+   LAYOUT 상단 얇은 바(제목·시점·토글), 아래 전체 캔버스, 우측 상단 접이식 정보 패널 / 폰에서는 패널 접힘 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111112);--ink:light-dark(#111111,#f2f2f2);--mute:light-dark(#6b6b6b,#a0a0a0);--line:light-dark(#e2e2e2,#2c2c2e);--panel:light-dark(rgba(255,255,255,.94),rgba(22,22,24,.94));--acc:#e4002b}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px max(16px,2vw);border-bottom:1px solid var(--line)}
+h1{font-size:19px;font-weight:800;letter-spacing:-.02em;margin:0 8px 0 0;white-space:nowrap}
+.seg{display:flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-weight:600;font-size:14px;border:0;background:transparent;color:var(--ink);padding:0 14px;min-height:38px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.tog input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.togs{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto}
+.tog{display:flex;align-items:center;gap:6px;font-size:14px;min-height:38px;cursor:pointer;white-space:nowrap}
+.tog input{width:18px;height:18px;accent-color:var(--ink);margin:0}
+#stage{position:relative;overflow:hidden;background:#1b1b1c}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#labels{position:absolute;inset:0;pointer-events:none}
+.lb{position:absolute;transform:translate(-50%,-100%);font-size:13px;font-weight:600;color:#111;background:rgba(255,255,255,.9);padding:2px 7px;border-radius:4px;white-space:nowrap}
+.gb{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;border:1.5px solid #ddd;color:#eee;font-size:13px;font-weight:700;display:grid;place-items:center;background:rgba(27,27,28,.8)}
+#info{position:absolute;top:12px;right:12px;width:290px;max-width:calc(100% - 24px);background:var(--panel);color:var(--ink);border-radius:10px;border:1px solid var(--line);font-size:14px}
+#info summary{cursor:pointer;font-weight:700;padding:10px 14px;min-height:44px;display:flex;align-items:center}
+#info .in{padding:0 14px 12px}
+#info table{width:100%;border-collapse:collapse;font-size:13px}
+#info td{padding:3px 0;border-top:1px solid var(--line)}
+#info td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#sel{margin:10px 0;padding:8px 10px;border-radius:6px;background:light-dark(#f3f3f3,#232325);min-height:54px}
+#sel b{display:block}
+#works{max-height:38vh;overflow:auto;margin:0 0 10px;font-size:13px}#works h3{font-size:13px;font-weight:800;margin:10px 0 2px}#works button{display:block;width:100%;text-align:left;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;border-top:1px solid var(--line);padding:5px 0;cursor:pointer}#works button:hover{background:light-dark(#f3f3f3,#232325)}#works small{display:block;color:var(--mute);font-size:12px}
+#info{max-height:calc(100% - 24px);overflow:auto}
+#mv{display:none;gap:8px;margin:0 0 10px}#mv.on{display:flex;flex-wrap:wrap}
+#mv button{font:inherit;font-size:13px;font-weight:600;min-height:36px;padding:0 12px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+#mv button:disabled{opacity:.4;cursor:default}
+#mv button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#c.mv{cursor:move}
+.note{color:var(--mute);font-size:13px;margin:8px 0 0}
+#pad{position:absolute;left:16px;bottom:16px;display:none;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:6px}
+#pad button{font:inherit;font-size:18px;border:0;border-radius:8px;background:rgba(255,255,255,.88);color:#111;touch-action:none;cursor:pointer}
+#pad .u{grid-column:2}#pad .l{grid-column:1;grid-row:2}#pad .d{grid-column:2;grid-row:2}#pad .r{grid-column:3;grid-row:2}
+#hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);color:#ddd;font-size:13px;background:rgba(0,0,0,.55);padding:5px 12px;border-radius:20px;white-space:nowrap;pointer-events:none}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;font-size:15px}
+@media(max-width:600px){h1{font-size:17px}.togs{margin-left:0}#info{width:auto;left:12px}#hint{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Focus 2027 설치 계획</h1>
+  <div class="seg" role="group" aria-label="시점">
+    <button id="v-aerial" aria-pressed="true">조감</button>
+    <button id="v-top" aria-pressed="false">평면</button>
+    <button id="v-walk" aria-pressed="false">워크스루</button>
+  </div>
+  <div class="togs" style="display:none">
+    <label class="tog"><input type="checkbox" id="t-label" checked>라벨</label>
+    <label class="tog"><input type="checkbox" id="t-grid" checked>그리드</label>
+    <label class="tog"><input type="checkbox" id="t-cut">벽 단면(1.2m)</label>
+    <label class="tog" style="display:none"><input type="checkbox" id="t-move">작품 이동</label>
+  </div>
+</header>
+<main id="stage">
+  <div id="msg">3D 모델 불러오는 중…</div>
+  <canvas id="c" aria-label="Focus 2027 설치 계획 3D 모델"></canvas>
+  <div id="labels"></div>
+  <div id="pad"><button class="u" data-k="f" aria-label="앞으로">▲</button><button class="l" data-k="l" aria-label="왼쪽">◀</button><button class="d" data-k="b" aria-label="뒤로">▼</button><button class="r" data-k="r" aria-label="오른쪽">▶</button></div>
+  <div id="hint">드래그 회전 · 휠 확대 · 우클릭 이동 · 클릭하면 작품 정보</div>
+  <details id="info" open>
+    <summary>전시·공간 정보</summary>
+    <div class="in">
+      <div id="sel"><b>선택한 요소 없음</b><span class="note">작품이나 벽·기둥을 클릭하면 정보가 표시됩니다.</span></div>
+      <div id="mv"><button type="button" id="mv-undo" disabled>실행 취소 (Ctrl+Z)</button><button type="button" id="mv-reset">처음 배치로</button><button type="button" id="mv-copy">이동 내역 복사</button><span class="note" id="mv-msg" style="flex-basis:100%;margin:0">작품을 끌어서 옮깁니다. 벽 작품은 다른 벽으로도 옮길 수 있습니다. 입체 작품은 발밑 빨간 고리를 끌거나 Shift를 누른 채 끌면 방향이 돌아갑니다. 위치는 이 브라우저에 저장됩니다.</span></div>
+      <div id="works"></div>
+      <table>
+        <tr><td>그리드 A–B</td><td>11.25 m</td></tr>
+        <tr><td>그리드 B–C</td><td>10.40 m</td></tr>
+        <tr><td>그리드 C–D</td><td>10.20 m</td></tr>
+        <tr><td>그리드 4–3 / 3–2 / 2–1</td><td>4.95 / 10.00 / 6.15 m</td></tr>
+        <tr><td>바닥면적(외곽선 기준)</td><td id="area">–</td></tr>
+        <tr><td>벽 높이</td><td>3.00 m (가정)</td></tr>
+      </table>
+      <p class="note">《Focus 2027: Painting Elsewhere》 PBG 도산 · 2026.12.22–2027.01.13 · 주유진, 이승희, 김혜리, 이종환, 김서현. 설치 검토용 배치안으로, 실제 설치 시 바뀔 수 있습니다.</p>
+      <p class="note">평면도(JPEG) 치수와 SketchUp 미리보기를 참고한 근사 모델입니다. 오차 ±10cm 수준, 출입구·창호 위치는 반영 전입니다. 유리 중정 2곳은 방수턱(H700) 위 철골 프레임 유리, 상부 개방으로 표현했고 식재는 사진 참고용 연출입니다.</p>
+    </div>
+  </details>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const msg = document.getElementById('msg');
+if (!window.THREE || !THREE.OrbitControls) { msg.textContent = '3D 엔진을 불러오지 못했습니다. 새로고침해 주세요.'; }
+else {
+msg.remove();
+// 평면도 픽셀 → 미터 (B–C 10,400mm = 234px 기준), 원점 = 그리드 A/4 교점
+const S = 0.0444, OX = 260, OY = 182, H = 3;
+// 기둥 규격: 평면도 실측 동서 약 600mm × 남북 약 1,000mm
+const CW = 0.6, CD = 1.0;
+const P = (x, y) => [(x - OX) * S, (y - OY) * S];
+const stage = document.getElementById('stage'), cv = document.getElementById('c'), lbBox = document.getElementById('labels');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1b1c);
+const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+const ctl = new THREE.OrbitControls(cam, cv);
+ctl.enableDamping = true;
+ctl.maxPolarAngle = Math.PI / 2 - 0.04;
+ctl.minDistance = 4; ctl.maxDistance = 90;
+
+const M = {
+  floor: new THREE.MeshStandardMaterial({ color: 0x6e6e70, roughness: 0.8 }),
+  wall: new THREE.MeshStandardMaterial({ color: 0xf2f1ed, roughness: 0.9 }),
+  col: new THREE.MeshStandardMaterial({ color: 0xe8e7e3, roughness: 0.9 }),
+  core: new THREE.MeshStandardMaterial({ color: 0xb9b8b4, roughness: 0.9 }),
+  lift: new THREE.MeshStandardMaterial({ color: 0x3b3b3d, roughness: 0.6 }),
+  curb: new THREE.MeshStandardMaterial({ color: 0x9d9c98, roughness: 0.9 }),
+  stair: new THREE.MeshStandardMaterial({ color: 0xd6d5d1, roughness: 0.7 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5, metalness: 0.4 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0xc9dcdc, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
+  frame: new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.45, metalness: 0.5 }),
+  soil: new THREE.MeshStandardMaterial({ color: 0x3d342b, roughness: 1 }),
+  leaf: new THREE.MeshStandardMaterial({ color: 0x4f6f3a, roughness: 0.9, flatShading: true }),
+  leaf2: new THREE.MeshStandardMaterial({ color: 0x6d8a45, roughness: 0.9, flatShading: true }),
+  bark: new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 1 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0x8c8a84, roughness: 1 }),
+  door: new THREE.MeshStandardMaterial({ color: 0xe2e1dd, roughness: 0.6, metalness: 0.1 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 1 })
+};
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3a3a, 0.65));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+
+const parts = [], tall = [];
+function box(name, cx, cz, w, d, h, mat, y0 = 0, rot = 0, pick = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(cx, y0 + h / 2, cz);
+  m.rotation.y = rot;
+  m.castShadow = m.receiveShadow = true;
+  m.userData = { name, size: [w, d, h], y0, h };
+  scene.add(m);
+  if (pick) parts.push(m);
+  if (Math.abs(h - H) < 0.01 && y0 === 0) tall.push(m);
+  return m;
+}
+function wall(x1, y1, x2, y2, t = 0.2, name = '벽', mat = M.wall, h = H) {
+  const [a, b] = P(x1, y1), [c, d] = P(x2, y2);
+  const L = Math.hypot(c - a, d - b);
+  return box(name, (a + c) / 2, (b + d) / 2, L + t, t, h, mat, 0, -Math.atan2(d - b, c - a));
+}
+function rect(name, x1, y1, x2, y2, h, mat, y0 = 0) {
+  const [a, b] = P(x1, y1), [c, d] = P(x2, y2);
+  return box(name, (a + c) / 2, (b + d) / 2, c - a, d - b, h, mat, y0);
+}
+function stairs(name, x1, y1, x2, y2, n, dir) {
+  // dir: 'x' = 좌→우로 오름, 'y' = 위→아래로 오름
+  const [a, b] = P(x1, y1), [c, d] = P(x2, y2);
+  for (let i = 0; i < n; i++) {
+    const h = (i + 1) * H / n;
+    if (dir === 'x') { const w = (c - a) / n; box(name, a + w * (i + 0.5), (b + d) / 2, w, d - b, h, M.stair, 0, 0, i === 0); }
+    else { const w = (d - b) / n; box(name, (a + c) / 2, b + w * (i + 0.5), c - a, w, h, M.stair, 0, 0, i === 0); }
+  }
+}
+
+// 바닥 외곽 (평면도 내측선 추적)
+const XS = 279 + 5.18 / S;   // 남측 서측 구간 길이 518cm (서측 끝 279px 고정, 단차 위치 = XS)
+// 북측 전면벽 (SS1 앞) 서쪽 끝: 평면도상 벽 길이 480cm (B3 기둥 중심선 x 513px 기준, 2026-12-14 사용자 확인)
+const XSSW = 513 - 4.8 / S;
+// Focus 가벽 유리 중정 남 서측 중심선 y: 2026-12-14 서측 방수턱 남쪽 끝 (이전 북쪽 끝 = 452 - 0.09 / S + 0.25 / S)
+const YGW = 568 + 0.09 / S - 0.25 / S;
+const YS = 660 + 0.6 / S;   // 남측 단차 깊이 60cm (B–C 구간 벽 중심선 y)
+const outline = [[205,178],[1000,178],[1000,660],[668,660],[668,YS],[XS,YS],[XS,660],[279,660]].map(p => P(...p));
+const sh = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
+const floor = new THREE.Mesh(new THREE.ShapeGeometry(sh), M.floor);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+let area = 0;
+outline.forEach(([x1, z1], i) => { const [x2, z2] = outline[(i + 1) % outline.length]; area += x1 * z2 - x2 * z1; });
+document.getElementById('area').textContent = `약 ${Math.abs(area / 2).toFixed(0)} ㎡`;
+
+// 외벽
+wall(205,178,1000,178,0.3,'외벽 (북측, 그리드 4)');
+wall(1000,178,1000,660,0.3,'외벽 (동측)');
+wall(205,178,279,660,0.3,'외벽 (서측 사선)');
+// 남측 외벽 (현장 사진 IMG_9734 기준, 반대 방향): 서측 구간 y 660px 직선, x 440–668px 구간만 남쪽으로 약 1.2m 들어감, W12실부터 다시 y 660px
+wall(279,660,XS,660,0.25,'외벽 (남측 서측 구간, 518cm)');
+wall(XS,660,XS,YS,0.25,'외벽 (남측 단차, 60cm)');
+wall(XS,YS,668,YS,0.25,'외벽 (남측 B–C 구간)');
+// W12실 서측 벽(두께 0.3m)과 같은 면으로 맞춤: 단차 벽도 0.3m, 동측 구간은 W12 서측 벽면에서 시작 → 전시장 쪽 돌출 없음
+wall(668,YS,668,660,0.3,'외벽 (남측 단차, 60cm)');
+{
+  const [xa, z] = P(668 - 0.15 / S, 660), [xb] = P(1000, 660);
+  box('외벽 (남측 동측 구간, WALL 보강 THK400)', (xa + xb) / 2, z, xb - xa, 0.4, H, M.wall);
+}
+// 남측 B–C 구간 동측 모퉁이 기둥 (평면도 '기둥 보강 TYPE-B', W12실 남서 모서리 · 현장 사진 IMG_9918)
+//   600×1000mm 기둥이 모퉁이 안쪽으로 동서 약 0.45m, 남북 약 0.85m 돌출
+{
+  const [ix, iz] = P(668 - 0.15 / S, YS - 0.125 / S);
+  box('기둥 (남측 B–C 구간 모퉁이, 보강 TYPE-B)', ix - 0.15, iz - 0.35, CW, CD, H, M.col);
+}
+
+// 기둥 (평면도 실측 600 × 1,000mm)
+[[513, 260 + 0.5 / S + CD / 2 / S, 'B3 (북측 전면벽 SS1 앞에 맞닿게 이동)'],[747,298,'C3'],[318,522,'A2'],[513,522,'B2']]   // C2는 2026-12-08 요청으로 제거 (Focus)
+  .forEach(([x, y, g]) => { const [a, b] = P(x, y); box(`기둥 ${g}`, a, b, CW, CD, H, M.col); });
+
+// 북측 서비스 영역
+rect('샤프트 / 설비', 285,182,400,212, H, M.core);
+rect('샤프트', 405,184,436,260, H, M.core);
+wall(565,182,565,246,0.15,'계단실 벽 (SS1)', M.core);   // 안내데스크를 가리지 않도록 y 246px에서 끝냄
+wall(480,246,565,246,0.15,'계단실 벽 (SS1)', M.core);
+stairs('계단 SS1 (철거 후 신설, B5–1F)', 440,190,560,242, 12, 'x');
+// 부속실 벽은 엘리베이터를 북측 벽으로 붙이면서 제거
+rect('DWD 박스', 682,182,735,200, H, M.core);
+
+// 화장실: 엘리베이터 동측 (x 670–800px, y 226–300px), 서측(엘리베이터 홀 쪽) 개방
+{
+  wall(680, 226, 800, 226, 0.15, '화장실 북측 벽', M.wall);
+  wall(800, 226, 800, 300, 0.15, '화장실 동측 벽', M.wall);
+  wall(670, 300, 800, 300, 0.15, '화장실 남측 벽', M.wall);
+  wall(670, 262 + 0.1 / S, 670, 182, 0.15, '화장실 서측 벽 / 엘리베이터 홀 동측', M.wall);
+  wall(670, 226, 680, 226, 0.15, '화장실 북측 벽', M.wall);
+  const T = { por: new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.3 }), part: new THREE.MeshStandardMaterial({ color: 0x9a9a96, roughness: 0.6 }) };
+  // 칸막이 2칸 (동측), 변기
+  [737, 768].forEach((x, i) => {
+    const [cx] = P(x + 15, 0), [, zN] = P(0, 226), d = 1.5;
+    box('변기', cx, zN + 0.1 + 0.33, 0.4, 0.65, 0.4, T.por, 0, 0, i === 0);
+    box('변기 탱크', cx, zN + 0.1 + 0.09, 0.42, 0.18, 0.35, T.por, 0.4, 0, false);
+    box('화장실 칸막이', P(x, 0)[0], zN + 0.07 + d / 2, 0.04, d, 2.0, T.part, 0.1, 0, i === 0);
+  });
+  // 세면대 카운터 (북측 벽, 서쪽)
+  const [sx, sz] = P(708, 226);
+  box('세면대 카운터 (약 160 × 55cm)', sx, sz + 0.075 + 0.275, 1.6, 0.55, 0.85, T.por);
+  box('거울', sx, sz + 0.085, 1.5, 0.01, 0.8, M.glass, 1.1, 0, false);
+}
+
+// B–C 사이 엘리베이터 홀 전면벽 (SketchUp 화면 참고: 좌측 출입구 + 우측 엘리베이터 문)
+function elevatorWall() {
+  // 계단 SS1 동측 벽(x=565px)에서 유리 중정 측벽(x=670px)까지만
+  // 엘리베이터 전면벽: 샤프트(깊이 1.4m) 뒷면이 건물 북측 벽 내측면(y≈181px)에 닿도록 북쪽으로 이동 → 홀이 북쪽으로 오목하게 들어감
+  const [x0, z] = P(565, 178 + (0.15 + 1.4 + 0.1) / S), [x1] = P(670, 0), t = 0.2, f = z + t / 2, DH = 2.1;
+  const seg = (name, a, b, h = H, y0 = 0) => box(name, (a + b) / 2, z, b - a, t, h, M.wall, y0);
+  const dA = x0 + 0.5, dB = dA + 0.85;
+  seg('엘리베이터 홀 전면벽', x0, dA);
+  cutHide.push(seg('출입구 상부 벽', dA, dB, H - DH, DH));
+  seg('엘리베이터 홀 전면벽', dB, x1);
+  // 출입구: 문틀 + 어두운 안쪽(계단 SS1 방향)
+  [dA - 0.11, dB + 0.11].forEach(x => box('출입구 문틀', x, f + 0.025, 0.22, 0.05, DH + 0.05, M.wall, 0, 0, false));
+  cutHide.push(box('출입구 문틀', (dA + dB) / 2, f + 0.025, dB - dA + 0.44, 0.05, 0.1, M.wall, DH, 0, false));
+  box('출입구 (폭 0.85m, 높이 2.1m · 계단 SS1 방향)', (dA + dB) / 2, z - 0.1 - 0.6, dB - dA, 1.2, DH, M.dark);
+  // 엘리베이터: 문틀, 문짝 2장, 중앙 이음선, 호출 버튼
+  const ec = x0 + 3.3;
+  box('엘리베이터 문틀', ec, f + 0.015, 1.86, 0.03, DH + 0.08, M.wall, 0, 0, false);
+  [-0.44, 0.44].forEach(dx => box('엘리베이터 문 (2연동, 약 1.76 × 2.1m)', ec + dx, f + 0.035, 0.86, 0.02, DH, M.door));
+  box('문 이음선', ec, f + 0.047, 0.012, 0.006, DH, M.dark, 0, 0, false);
+  box('엘리베이터 호출 버튼', ec - 1.35, f + 0.01, 0.13, 0.02, 0.2, M.frame, 1.05);
+  box('버튼', ec - 1.35, f + 0.022, 0.08, 0.01, 0.14, M.wall, 1.08, 0, false);
+  box('엘리베이터 샤프트 (약 2.0 × 1.4m)', ec, z - 0.1 - 0.7, 2.0, 1.4, H, M.core);
+  // 엘리베이터 홀 측벽(x 670px)은 2026-12-08 요청으로 제거 → 홀에서 화장실로 바로 진입
+
+  // 안내데스크: 전면벽 서측 끝 앞, 벽과 직각 방향 (SketchUp 화면 참고)
+  // 엘리베이터 쪽 벽에 붙임 (북측 끝이 벽면에 닿고, 출입구 문틀과 겹치지 않게 서쪽으로 0.5m)
+  const fD = P(0, 246)[1] + 0.075, DW = 0.8, DL = 1.8, DHt = 1.0, dx = x0 - 0.5, dz = fD + (DL + 0.04) / 2;
+  box(`안내데스크 (약 ${DW * 100} × ${DL * 100} × ${DHt * 100}cm)`, dx, dz, DW, DL, DHt - 0.04, M.wall);
+  box(`안내데스크 (약 ${DW * 100} × ${DL * 100} × ${DHt * 100}cm)`, dx, dz, DW + 0.04, DL + 0.04, 0.04, M.door, DHt - 0.04);
+  box('모니터', dx + 0.1, dz - 0.55, 0.03, 0.5, 0.32, M.frame, DHt + 0.12, 0, false);
+  box('모니터 받침', dx + 0.12, dz - 0.55, 0.06, 0.06, 0.12, M.frame, DHt, 0, false);
+  box('안내 플레이트', dx, dz + 0.45, 0.22, 0.32, 0.01, M.frame, DHt, 0, false);
+}
+
+// 철재 원형 계단
+{
+  const [cx, cz] = P(305, 246), r = 1.5, n = 18;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, H, 16), M.steel);
+  pole.position.set(cx, H / 2, cz); pole.castShadow = true; scene.add(pole);
+  pole.userData = { name: '계단 출입구 (철재 원형 계단, 지름 약 3.0m)', size: [3, 3, H] }; parts.push(pole); tall.push(pole); pole.userData.y0 = 0; pole.userData.h = H;
+  for (let i = 0; i < n; i++) {
+    const ang = Math.PI * 0.2 + i * (Math.PI * 1.5 / n);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(r, 0.05, 0.42), M.steel);
+    s.position.set(cx + Math.cos(ang) * r / 2, (i + 1) * H / n, cz - Math.sin(ang) * r / 2);
+    s.rotation.y = ang; s.castShadow = true; s.userData = pole.userData;
+    scene.add(s); parts.push(s);
+  }
+}
+
+// 카리프트 2기
+rect('카리프트 1 (약 3.8 × 6.4m)', 805,186,890,330, H, M.lift);
+rect('카리프트 2 (약 3.6 × 6.4m)', 895,186,975,330, H, M.lift);
+rect('카리프트 측벽', 976,180,998,332, H, M.core);
+
+// 유리 중정 2곳: 방수턱(THK180, H700) 위 검정 철골 프레임 + 유리, 상부 개방, 내부 식재
+const cutHide = [];
+const hideOnCut = m => { m.castShadow = false; cutHide.push(m); return m; };
+function glassSide(x1, y1, x2, y2, name) {
+  wall(x1, y1, x2, y2, 0.18, `${name} 방수턱 (THK180, H700)`, M.curb, 0.7);
+  const [a, b] = P(x1, y1), [c, d] = P(x2, y2), L = Math.hypot(c - a, d - b), rot = -Math.atan2(d - b, c - a);
+  hideOnCut(box(`${name} 유리 (H 0.7–3.0m)`, (a + c) / 2, (b + d) / 2, L, 0.03, H - 0.7, M.glass, 0.7, rot));
+  const n = Math.max(2, Math.round(L / 1.4));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const m = box(`${name} 철골 멀리언`, a + (c - a) * t, b + (d - b) * t, 0.1, 0.1, H - 0.7, M.frame, 0.7, rot, false);
+    cutHide.push(m);
+  }
+  cutHide.push(box('상부 프레임', (a + c) / 2, (b + d) / 2, L + 0.1, 0.12, 0.14, M.frame, H - 0.14, rot, false));
+}
+let seed = 7;
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+function garden(x1, y1, x2, y2, name, pagoda) {
+  [[x1,y1,x2,y1],[x2,y1,x2,y2],[x2,y2,x1,y2],[x1,y2,x1,y1]].forEach(s => glassSide(...s, name));
+  const [a, b] = P(x1, y1), [c, d] = P(x2, y2);
+  box(`${name} (약 ${(c - a).toFixed(1)} × ${(d - b).toFixed(1)}m, 상부 개방)`, (a + c) / 2, (b + d) / 2, c - a - 0.2, d - b - 0.2, 0.06, M.soil);
+  for (let i = 0; i < 26; i++) {
+    const r = 0.25 + rnd() * 0.35;
+    const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), rnd() > 0.5 ? M.leaf : M.leaf2);
+    s.position.set(a + 0.4 + rnd() * (c - a - 0.8), r * 0.6, b + 0.4 + rnd() * (d - b - 0.8));
+    s.castShadow = true; scene.add(s);
+  }
+  for (let i = 0; i < 2; i++) {
+    const tx = a + 0.8 + rnd() * (c - a - 1.6), tz = b + 0.8 + rnd() * (d - b - 1.6);
+    // 수관 상단이 유리벽 높이(3.0m) 아래에 머물도록: 줄기 2.0m + 수관 반경 0.7m(세로 0.7배) → 최고 약 2.7m
+    box('수목', tx, tz, 0.12, 0.12, 2.0, M.bark, 0, 0, false);
+    const cn = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), M.leaf);
+    cn.position.set(tx, 2.2, tz); cn.scale.y = 0.7; cn.castShadow = true; scene.add(cn);
+  }
+  if (pagoda) {
+    const px = a + (c - a) * 0.72, pz = b + (d - b) * 0.6;
+    [0.9, 0.7, 0.75, 0.55, 0.6, 0.4].forEach((w, i) => box('석탑', px, pz, w, w, 0.28, M.stone, i * 0.28, 0, i === 0));
+  }
+}
+garden(670,303,800,398,'유리 중정 북', false);
+garden(670,452,800,568,'유리 중정 남', true);
+elevatorWall();
+
+const wallInfo = {};   // 작품 설치용 가벽 좌표(px)
+// SketchUp 평면(스크린샷 143704) 기준 가벽 배치 (모두 높이 2.6m)
+{
+  const ax = y => 280 + 38 * (y - 298) / 224;            // A3→A2 기둥선
+  const slx = y => 205 + 74 * (y - 178) / 482;           // 서측 사선 외벽
+  const W = (name, x1, y1, x2, y2, t = 0.5) => {
+    const [a, b] = P(x1, y1), [c, d] = P(x2, y2), L = Math.hypot(c - a, d - b);
+    tall.push(box(`${name} (${Math.round(L * 100)} × ${t * 100} × 260cm)`, (a + c) / 2, (b + d) / 2, L, t, 2.6, M.wall, 0, -Math.atan2(d - b, c - a)));
+  };
+  const yA2n = 522 - (CD / 2 + 0.9) / S, yA2s = 522 + CD / 2 / S, yEnd = 660 - (0.125 + 0.8) / S;
+  // 라운지 가벽: 남쪽 끝을 A2 기둥 중심선(x=318px)에 맞추고, 기울기는 유지(남쪽으로 갈수록 라운지 폭이 좁아짐)
+  const lwB = 318, lw = lwB - (slx(yA2n) + 1.3 / S) + ax(287);   // 이전 가벽을 평행 이동
+  // 철재 원형 계단 앞은 라운지 가벽 동측부터 SS1 앞 벽 서쪽 끝(XSSW, 2026-12-14 480cm로 줄임)까지 계단 입구로 개방 (작은 벽·단차 벽 제거)
+  W('북측 전면벽 (라운지 뒷벽)', slx(284) + 3, 284, lw + 0.25 / S, 284, 0.25);
+  // SS1 앞 벽: 뒤쪽 샤프트(하단 y 260px)에 바짝 붙임
+  const yss = 260 + 0.25 / S;
+  W('북측 전면벽 (SS1 앞)', XSSW, yss, 513, yss, 0.5);
+  // 엘리베이터 홀 서측 벽은 2026-12-08 요청으로 제거
+  // 엘리베이터 홀 북측 벽(513–565px, y 262px)은 2026-12-08 요청으로 제거 → 안내데스크가 계단 SS1 남측 벽에 붙음
+  // 위 가벽(라운지): 북측 전면벽 ~ A2 기둥 앞 0.9m(라운지 입구), 아래 가벽과 같은 A2 기둥선에서 끝남
+  // [Focus 2027 설치플랜] A2–남측 외벽 가벽은 2026-12-14 요청으로 철거 (12-08 설치) → 걸려 있던 작품은 남측 서측 구간 외벽으로
+  // [Focus 2027 설치플랜] 서측 가벽(라운지) 길이 600cm: 북쪽 끝 고정, 같은 방향으로 남쪽 끝을 줄임
+  {
+    const dx = lwB - lw, dy = yA2n - 287, k = (3.0 / S) / Math.hypot(dx, dy);
+    // 3m 가벽 2개를 이어 붙임 → 이음매(줄눈) 표시
+    const mx = lw + dx * k, my = 287 + dy * k;
+    W('서측 가벽 (라운지) 1/2', lw, 287, mx, my);
+    wallInfo.lounge1 = [lw, 287, mx, my];
+    W('서측 가벽 (라운지) 2/2', mx, my, mx + dx * k, my + dy * k);
+    wallInfo.lounge2 = [mx, my, mx + dx * k, my + dy * k];
+    const [jx, jz] = P(mx, my);
+    cutHide.push(box('가벽 이음매', jx, jz, 0.012, 0.504, 2.6, M.dark, 0, -Math.atan2(dy, dx), false));
+  }
+  // 아래 가벽(A1–A2): A2 기둥 남측 면에 접해 기둥 중심선으로 남북 방향 수직, ~ 남측 외벽 앞 0.8m
+  //   사선 외벽 때문에 안쪽 공간은 남쪽으로 갈수록 좁아짐
+  // [Focus 2027 설치플랜] 아래 가벽(A2–남측)은 설치하지 않음 → A2 기둥 독립
+  // [Focus 2027 설치플랜] B3 기둥 남측 면에 붙여 남쪽으로 가벽 300 × 50 × 260cm
+  {
+    const yB3s = 260 + 0.5 / S + CD / S;
+    W('Focus 가벽 B3 남측', 513, yB3s, 513, yB3s + 3.0 / S);
+  }
+  // [Focus 2027 설치플랜] 유리 중정 남 서측 방수턱 바깥 면 남쪽 끝에 붙여 서쪽으로 가벽 300 × 50 × 260cm (2026-12-14, 북쪽 끝에서 반대쪽 끝으로 이동)
+  //   가벽 남측 면 = 중정 남측 방수턱 바깥 면과 같은 선 (중심선 y = YGW)
+  {
+    const yG = YGW, xG = 670 - 0.09 / S;
+    W('Focus 가벽 유리 중정 남 서측', xG - 3.0 / S, yG, xG, yG);
+  }
+  // [Focus 2027 설치플랜] 전시장 중앙 ㄱ자 가벽 (SketchUp 스크린샷 155042 기준)
+  //   가벽 1개 규격 335 × 50 × 260(h)cm × 2개
+  //   가로: B2 기둥 서측 면에서 서쪽으로 335cm (B2 기둥 중심선), 세로: 가로 가벽 서쪽 끝 위에 얹혀 북쪽으로 335cm
+  const Ly = 522, Lend = 513 - CW / 2 / S, Lw = Lend - 3.35 / S, Lx = Lw + 0.25 / S, Lb = Ly - 0.25 / S;
+  W('Focus 가벽 ㄱ자 (가로, B2 기둥 접합)', Lw, Ly, Lend, Ly);
+  W('Focus 가벽 ㄱ자 (세로)', Lx, Lb, Lx, Lb - 3.35 / S);
+  wallInfo.Lh = [Lw + 0.5 / S, Lend, Ly];   // 가로 가벽 북측 면 중 세로 가벽에 가리지 않는 구간
+  wallInfo.Lv = [Lx, Lb, Lb - 3.35 / S];      // 세로 가벽 중심선 x, 남단 y, 북단 y
+}
+
+// 라운지 (서측 가벽 안쪽, A3–A2): 러그 + 원형 테이블 + 의자 4 + 벽면 작품 2점 (전시전경 IMG_3802 참고)
+{
+  const L = {
+    rug: new THREE.MeshStandardMaterial({ color: 0x8f8470, roughness: 1 }),
+    top: new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.25, metalness: 0.3 }),
+    leg: new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.5, metalness: 0.4 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0xb27a45, roughness: 0.7 })
+  };
+  const [cx, cz] = P(271, 334);
+  box('러그 (약 220 × 240cm)', cx, cz, 2.2, 2.4, 0.012, L.rug);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.03, 48), L.top);
+  top.position.set(cx, 0.735, cz); top.castShadow = true; scene.add(top);
+  top.userData = { name: '원형 테이블 (지름 약 120cm, 높이 75cm)', size: [1.2, 1.2, 0.75] }; parts.push(top);
+  [0, 1, 2, 3].forEach(i => { const a = i * Math.PI / 2 + Math.PI / 4; box('테이블 다리', cx + Math.cos(a) * 0.28, cz + Math.sin(a) * 0.28, 0.03, 0.03, 0.72, L.leg, 0, 0, false); });
+  // 의자: 합판 좌판·등판 + 검정 철제 다리, 테이블을 바라보도록 회전
+  [45, 135, 225, 315].forEach(deg => {
+    const a = deg * Math.PI / 180, g = new THREE.Group();
+    const add = (w, h, d, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); k.position.set(x, y, z); k.castShadow = true; g.add(k); };
+    add(0.42, 0.02, 0.4, 0, 0.45, 0, L.wood);
+    add(0.42, 0.24, 0.02, 0, 0.72, 0.2, L.wood);
+    [[-0.19, -0.17], [0.19, -0.17], [-0.19, 0.17], [0.19, 0.17]].forEach(([x, z]) => add(0.025, 0.45, 0.025, x, 0.225, z, L.leg));
+    [-0.19, 0.19].forEach(x => add(0.025, 0.42, 0.025, x, 0.66, 0.19, L.leg));
+    g.position.set(cx + Math.cos(a) * 0.85, 0, cz + Math.sin(a) * 0.85);
+    g.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
+    scene.add(g);
+  });
+  // 작품: 캔버스 텍스처(세로 줄무늬)
+  function stripes(cols, w, h) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = Math.round(256 * h / w);
+    const g = c.getContext('2d'); let x = 0;
+    while (x < c.width) { const sw = 3 + rnd() * 12; g.fillStyle = cols[Math.floor(rnd() * cols.length)]; g.fillRect(x, 0, sw + 1, c.height); x += sw; }
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  }
+  const art = (name, x, z, w, h, rot, tex, y0 = 1.0) => {
+    const mats = Array(6).fill(L.leg).map((m, i) => i === 4 || i === 5 ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }) : m);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), mats);
+    m.position.set(x, y0 + h / 2, z); m.rotation.y = rot; m.castShadow = true;
+    m.userData = { name, size: [w, 0.04, h] }; scene.add(m); parts.push(m);
+  };
+  // [Focus 2027 설치플랜] 라운지 임시 작품 2점은 제거
+}
+// 두 중정 사이 유리 통로 지붕
+{
+  const [a, b] = P(670, 398), [c, d] = P(800, 452);
+  hideOnCut(box('유리 통로 지붕 (약 ' + (d - b).toFixed(1) + 'm 폭)', (a + c) / 2, (b + d) / 2, c - a, d - b, 0.03, M.glass, H));
+  const n = Math.round((c - a) / 1.3);
+  for (let i = 0; i <= n; i++) cutHide.push(box('통로 지붕 보', a + (c - a) * i / n, (b + d) / 2, 0.1, d - b, 0.16, M.frame, H - 0.16, 0, false));
+}
+
+// W12 실 (남측 중앙)
+wall(668,567,750,567,0.2,'W12 실 벽 (W12)', M.wall);
+wall(668,567,668,660,0.3,'W12 실 벽 (W11)', M.wall);
+wall(750,567,750,660,0.3,'W12 실 벽 (W11)', M.wall);
+
+// 남동측 계단실(신설) 벽: 외곽 벽만 유지, 내부 계단·내벽은 2026-12-08 요청으로 제거
+wall(877,530,998,530,0.2,'계단실 벽 (W11A)', M.core);
+wall(877,530,877,660,0.25,'계단실 벽 (W11)', M.core);
+
+// 수공당: 유리 통로 동측 공간 (카리프트 남측 ~ 계단실 북측)
+rect('수공당 (약 ' + ((1000 - 800) * S).toFixed(1) + ' × ' + ((528 - 334) * S).toFixed(1) + 'm)', 802, 334, 998, 528, 0.008, new THREE.MeshStandardMaterial({ color: 0x5e5d5a, roughness: 0.85 }));
+
+// [Focus 2027 설치플랜] 작품 설치 — 이미지는 art/ 폴더, 크기는 실제 cm, 작품 수직 중심 바닥에서 140cm 기준
+// 김혜리 작품 8점 표시 여부 — 2026-12-14 요청으로 전부 내림 (true로 바꾸면 마지막 배치 자리에 다시 걸림)
+const KHR = false;
+const KHR_ON = ['W12실', '외벽 (남측 B–C 구간)', '유리 중정 남 서측'];   // 숨김 중에도 보이는 김혜리 작품 자리 (2026-12-14 새로 건 곳)
+const hang = (file, name, x, z, rot, w, h, c = 1.4) => {
+  if (!KHR && file.startsWith('art/kimhaerri_') && !KHR_ON.some(k => name.includes(k))) return null;   // 김혜리 작품 숨김 (12-14 새로 건 자리는 예외)
+  const tex = new THREE.TextureLoader().load(file);
+  tex.encoding = THREE.sRGBEncoding; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const side = new THREE.MeshStandardMaterial({ color: 0xe6e4de, roughness: 0.8 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), [side, side, side, side, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), side]);
+  m.position.set(x, c, z); m.rotation.y = rot; m.castShadow = true;
+  m.userData = { name, size: [w, 0.04, h], drag: 'wall' };
+  scene.add(m); parts.push(m);
+  return m;
+};
+{
+  // 외벽 (남측 B–C 구간) 북측 면: 김혜리 4점, 바라봤을 때 왼쪽(동)→오른쪽(서) Wenteltrap · Perfunctory Loops · Annihilation · Cassandra (2026-12-14)
+  //   사용 구간: 서측 단차 벽 면부터 10,730mm (벽 실측값), 양 끝 여백과 작품 사이 간격 모두 같게
+  {
+    const xW = P(XS, 0)[0] + 0.125, z = P(0, YS)[1] - 0.125 - 0.02;
+    const xEnd = xW + 10.73;   // 벽 실측 10,730mm (2026-12-14 사용자 확인) — 서측 단차 벽 면부터 작품 배치 구간으로 사용, 3D 벽 형상은 그대로
+    const works = [
+      ['art/kimhaerri_wenteltrap.jpg', '김혜리, Wenteltrap, 2026, Oil on canvas, 116.8 × 91cm (세로 × 가로) · 외벽 (남측 B–C 구간) 1', 0.91, 1.168],
+      ['art/kimhaerri_perfunctory-loops.jpg', '김혜리, Perfunctory Loops, 2026, Oil on canvas, 116.8 × 91cm (세로 × 가로) · 외벽 (남측 B–C 구간) 2', 0.91, 1.168],
+      ['art/kimhaerri_annihilation.jpg', '김혜리, Annihilation, 2026, Acrylic and oil on canvas, 60 × 120cm (세로 × 가로) · 외벽 (남측 B–C 구간) 3', 1.2, 0.6],
+      ['art/kimhaerri_cassandra.jpg', '김혜리, Cassandra, 2026, Acrylic and oil on canvas, 60 × 120cm (세로 × 가로) · 외벽 (남측 B–C 구간) 4', 1.2, 0.6]
+    ];
+    const gap = (xEnd - xW - works.reduce((t, w) => t + w[2], 0)) / (works.length + 1);
+    let cur = xEnd - gap;   // 동쪽 끝부터 서쪽으로
+    works.forEach(([f, n, w, h]) => { hang(f, n, cur - w / 2, z, Math.PI, w, h); cur -= w + gap; });
+  }
+  // 외벽 (남측 서측 구간, 518cm) 북측 면: 2026-12-14 이승희 Midnight Train만 벽 가운데 (서측 사선 외벽 면 ~ 단차 모서리)
+  //   The Magician·Batty Angel은 같은 날 요청으로 내림 (Magician은 이후 서측 사선 외벽으로) → SW_EXTRA = true면 Midnight Train 오른쪽에 다시 걸림 (Magician 사이 0.6m, Batty 0.35m·중심 90cm)
+  const SW_EXTRA = false;
+  {
+    const z = P(0, 660)[1] - 0.125 - 0.02, xa = P(279, 0)[0] + 0.2, xb = P(XS, 0)[0];
+    const pics = [
+      ['art/leeseounghee_midnight-train.jpg', '이승희, Midnight Train (P.S I Love You), 2024, Acrylic and epoxy putty on canvas, 120 × 90cm (세로 × 가로) · 외벽 (남측 서측 구간) 1', 0.9, 1.2],
+];
+
+    if (SW_EXTRA) pics.push(
+        ['art/leeseounghee_the-magician.jpg', '이승희, The Magician (Tarot Card Series), 2025, Oil and acrylic on canvas, 73 × 60cm (세로 × 가로) · 외벽 (남측 서측 구간) 2', 0.6, 0.73]);
+    const gap = 0.6, bGap = 0.35, bw = 0.106, bh = 0.12;
+    const total = pics.reduce((t, w) => t + w[2], 0) + gap * (pics.length - 1) + (SW_EXTRA ? bGap + bw : 0);
+    let cur = (xa + xb) / 2 + total / 2;   // 동쪽 끝부터 서쪽으로
+    pics.forEach(([f, n, w, h]) => { hang(f, n, cur - w / 2, z, Math.PI, w, h); cur -= w + gap; });
+    cur += gap - bGap;
+    // Batty Angel: 벽걸이 조각, 배경을 딴 PNG 판, 정면 = 북쪽
+    if (SW_EXTRA) {
+    const tex = new THREE.TextureLoader().load('art/leeseounghee_batty-angel.png');
+    tex.encoding = THREE.sRGBEncoding;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 }));
+    m.position.set(cur - bw / 2, 0.9, P(0, 660)[1] - 0.125 - 0.03); m.rotation.y = Math.PI;
+    m.userData = { name: '이승희, Batty Angel, 2025, 10 × 12(h)cm (규격 확인 필요) · 외벽 (남측 서측 구간) 벽걸이 3, The Magician 오른쪽', size: [bw, 0.01, bh], drag: 'wall' };
+    scene.add(m); parts.push(m);
+    }
+  }
+  // 좌대 2개: 40 × 40 × 100(h)cm 흰색, 사이 0.5m — 2026-12-14 서측 사선 외벽 앞 → 같은 날 남측 서측 구간 외벽 Midnight Train 오른쪽으로 이동
+  //   좌대 1 = 남쪽(모서리에서 벽 따라 1.0m), 좌대 2 = 그 북쪽. 2026-12-14 좌대·조각은 사선 벽이 아닌 전시장 정면(동쪽)을 똑바로 보도록 방향 조정
+  //   (좌대 뒤 모서리가 사선 벽에서 약 5cm 떨어지도록 벽에서 띄움)
+  {
+    const pw = 0.4, ph = 1.0;
+    const [ax, az] = P(205, 178), [bx, bz] = P(279, 660), L = Math.hypot(bx - ax, bz - az);
+    const tx = (bx - ax) / L, tz = (bz - az) / L;   // 벽 방향 (남쪽으로)
+    const nx = tz, nz = -tx;                         // 안쪽(전시장) 법선 (동쪽)
+    const face = Math.atan2(nx, nz);                    // 사선 벽 법선 방향 (벽걸이 작품용)
+    const off = 0.15 + 0.05 + (pw / 2) * (Math.abs(nx) + Math.abs(tx));   // 정면(동쪽)으로 돌린 좌대의 뒤 모서리 기준
+    const ped = new THREE.MeshStandardMaterial({ color: 0xf4f3ef, roughness: 0.7 });
+    const pedC = [], peds = [];
+    // 2026-12-14 남측 서측 구간 외벽 앞으로 이동: Midnight Train 오른쪽(서)으로 0.5m 띄워 좌대 1, 사이 0.5m 좌대 2, 벽면에서 5cm, 정면 = 북쪽
+    {
+      const mx = (P(279, 0)[0] + 0.2 + P(XS, 0)[0]) / 2, pz = P(0, 660)[1] - 0.125 - 0.05 - pw / 2;   // Midnight Train 중심 x, 좌대 중심 z
+      let cx = mx - 0.9 / 2 - 0.5 - pw / 2;
+      [1, 2].forEach(k => {
+        const b = box(`좌대 ${k} (40 × 40 × 100cm) · 외벽 (남측 서측 구간) 앞, Midnight Train 오른쪽`, cx, pz, pw, pw, ph, ped, 0, 0);
+        b.userData.drag = 'floor'; peds.push(b); pedC.push([cx, pz]); cx -= pw + 0.5;
+      });
+    }
+    // 좌대 위 이승희 조각: 배경을 투명하게 딴 사진을 실제 높이로 세운 판(정면 = 전시장 쪽). 가로는 사진 비율에서 산출
+    //   u = 바라봤을 때 왼쪽(동, +x), v = 앞쪽(북, 전시장 쪽, −z) 오프셋(m), 정면 = 북쪽
+    const obj = (file, name, [px, pz], u, v, w, h) => {
+      const tex = new THREE.TextureLoader().load(file);
+      tex.encoding = THREE.sRGBEncoding;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 }));
+      m.position.set(px + u, ph + h / 2, pz - v); m.rotation.y = Math.PI;
+      m.userData = { name, size: [w, 0.01, h], drag: 'floor' }; scene.add(m); parts.push(m); return m;
+    };
+    // The Magician: 같은 서측 사선 외벽 안쪽 면, 바라봤을 때 Liae's Desk 왼쪽(남)으로 0.5m (2026-12-14, 남측 서측 구간에서 내렸다가 다시 걸음)
+    {
+      const d = 1.0 + pw + 0.5 + pw / 2 + 0.5 - 0.5 - 0.6 / 2;   // Liae's Desk 남쪽 끝 − 0.5m − 작품 반폭
+      hang('art/leeseounghee_the-magician.jpg', '이승희, The Magician (Tarot Card Series), 2025, Oil and acrylic on canvas, 73 × 60cm (세로 × 가로) · 외벽 (서측 사선) Liae’s Desk 왼쪽', bx - tx * d + nx * (0.15 + 0.02), bz - tz * d + nz * (0.15 + 0.02), face, 0.6, 0.73);
+    }
+    // Liae's Desk: 같은 서측 사선 외벽 안쪽 면, 바라봤을 때 좌대 2 오른쪽(북)으로 0.5m 띄움, 수직 중심 140cm (2026-12-14 남측 서측 구간에서 이동)
+    {
+      const d = 1.0 + pw + 0.5 + pw / 2 + 0.5 + 0.6 / 2;   // 남측 모서리에서 벽 따라 작품 중심까지
+      hang('art/leeseounghee_liaes-desk.jpg', '이승희, Liae’s Desk, 2025, Oil and acrylic on canvas, 73 × 60cm (세로 × 가로) · 외벽 (서측 사선) 좌대 오른쪽', bx - tx * d + nx * (0.15 + 0.02), bz - tz * d + nz * (0.15 + 0.02), face, 0.6, 0.73);
+    }
+    // Batty Angel: 벽걸이 조각, 같은 벽 Liae's Desk 오른쪽(북)으로 0.35m, 수직 중심 90cm (2026-12-14)
+    {
+      const bw = 0.106, bh = 0.12, d = 1.0 + pw + 0.5 + pw / 2 + 0.5 + 0.6 + 0.35 + bw / 2;
+      const tex = new THREE.TextureLoader().load('art/leeseounghee_batty-angel.png');
+      tex.encoding = THREE.sRGBEncoding;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 }));
+      m.position.set(bx - tx * d + nx * (0.15 + 0.03), 0.9, bz - tz * d + nz * (0.15 + 0.03)); m.rotation.y = face;
+      m.userData = { name: '이승희, Batty Angel, 2025, 10 × 12(h)cm (규격 확인 필요) · 외벽 (서측 사선) 벽걸이, Liae’s Desk 오른쪽', size: [bw, 0.01, bh], drag: 'wall' };
+      scene.add(m); parts.push(m);
+    }
+    // 김서현 2점: 같은 벽, Batty Angel 오른쪽(북)으로 이어서 사이 0.5m — Winter Sower 윈터소버 → Deep Sleep 깊은 잠 (2026-12-14, 경매작 Small Phantom Moon 제외)
+    {
+      let d = 1.0 + pw + 0.5 + pw / 2 + 0.5 + 0.6 + 0.35 + 0.106 + 0.5;   // Batty Angel 북쪽 끝 + 0.5m
+      [['art/kimseohyun_winter-sower.jpg', '김서현, Winter Sower 윈터소버, 2026, Oil on canvas, 53 × 73cm (세로 × 가로) · 외벽 (서측 사선) 1', 0.73, 0.53],
+       ['art/kimseohyun_deep-sleep.jpg', '김서현, Deep Sleep 깊은 잠, 2026, Oil on canvas, 37.5 × 37.5cm · 외벽 (서측 사선) 2', 0.375, 0.375]].forEach(([f, n, w, h]) => {
+        d += w / 2;
+        hang(f, n, bx - tx * d + nx * (0.15 + 0.02), bz - tz * d + nz * (0.15 + 0.02), face, w, h);
+        d += w / 2 + 0.5;
+      });
+    }
+    // 좌대 1: 바라봤을 때 왼쪽(동) Messenger, 오른쪽(북) Doggie coin series (small)(Blue)
+    peds[0].userData.fol = [];
+    peds[1].userData.fol = [];
+    peds[0].userData.fol.push(obj('art/leeseounghee_messenger.png', '이승희, Messenger, 2026, Cast bronze, silver nitrate patina, wax finish, 20 × 9 × 10cm · 좌대 1 (남측 서측 구간 앞)', pedC[0], 0.08, 0, 0.09, 0.2));
+    peds[0].userData.fol.push(obj('art/leeseounghee_doggie-coin-small-blue.png', '이승희, Doggie coin series (small)(Blue), 2026, Cast bronze, blue patina, wax finish, 14 × 10 × 10cm · 좌대 1 (남측 서측 구간 앞)', pedC[0], -0.08, 0, 0.094, 0.14));
+    // 좌대 2: Doggie Coin 1 (뒤쪽 가운데)
+    peds[1].userData.fol.push(obj('art/leeseounghee_doggie-coin-1.png', '이승희, Doggie Coin 1 (도기 코인), 2025, Patinated bronze with wax finish, 30 × 3 × 30(h)cm, 에디션 1/2 · 좌대 2 (남측 서측 구간 앞)', pedC[1], 0, -0.08, 0.244, 0.3));
+  }
+  // B3 남측 가벽 (x 513px, 길이 3.0m, 두께 0.5m) — 2026-12-14
+  //   전시 타이틀 문자컷팅 2005 × 1264mm (시안 포커스-전시_문자컷팅_시안.jpg): 2026-12-14 B3 동측 면 → Focus 가벽 유리 중정 남 서측의 앞쪽(북측) 면 가운데로 이동, 수직 중심 140cm
+  //   서측 면: 김혜리 종이 수채 3점, 바라봤을 때 왼쪽(북)→오른쪽(남), 간격 0.4m, 묶음은 벽 가운데
+  {
+    const yB3s = 260 + 0.5 / S + CD / S;
+    const [xc] = P(513, 0), z0 = P(0, yB3s)[1], z1 = P(0, yB3s + 3.0 / S)[1], zc = (z0 + z1) / 2;
+    const tex = new THREE.TextureLoader().load('art/focus2027_lettering.png');
+    tex.encoding = THREE.sRGBEncoding; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const lw = 2.005, lh = 1.264;
+    const lt = new THREE.Mesh(new THREE.PlaneGeometry(lw, lh), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, roughness: 0.6, side: THREE.DoubleSide }));
+    { const yG = YGW, xG = 670 - 0.09 / S;   // 유리 중정 남 서측 가벽 (중심선 y, 동쪽 끝 x)
+      lt.position.set(P(xG, 0)[0] - 1.5, 1.4, P(0, yG)[1] - 0.25 - 0.006); lt.rotation.y = Math.PI; }
+    lt.userData = { name: '전시 타이틀 문자컷팅 (FOCUS 2027 Painting Elsewhere), 2005 × 1264mm (가로 × 세로 시안 기준) · Focus 가벽 유리 중정 남 서측 앞쪽(북측) 면', size: [lw, 0.005, lh], drag: 'wall' };
+    scene.add(lt); parts.push(lt);
+    const works = [
+      ["art/kimhaerri_if-youre-too-shy.jpg", "김혜리, If You're Too Shy, 2026, Watercolor on paper, presented in an etched glass frame, 50 × 38.5cm (세로 × 가로) · Focus 가벽 B3 남측 서측 면 1", 0.385, 0.5],
+      ['art/kimhaerri_two-heads.jpg', '김혜리, Two Heads Are Better Than One, 2026, Watercolor on paper, presented in an etched glass frame, 41 × 60cm (세로 × 가로) · Focus 가벽 B3 남측 서측 면 2', 0.6, 0.41],
+      ['art/kimhaerri_unmade.jpg', '김혜리, Unmade, 2026, Watercolor on paper, presented in an etched glass frame, 52 × 39cm (세로 × 가로) · Focus 가벽 B3 남측 서측 면 3', 0.39, 0.52],
+    ];
+    const gap = 0.4, total = works.reduce((s, w) => s + w[2], 0) + gap * (works.length - 1);
+    let zz = zc - total / 2;   // 북쪽 끝부터 남쪽으로
+    for (const [f, n, w, h] of works) { hang(f, n, xc - 0.25 - 0.02, zz + w / 2, -Math.PI / 2, w, h); zz += w + gap; }
+  }
+  // W12실 서측 벽(W11, x 668px, y 567–660px) 서측 면 = 전시장 쪽: 김혜리 종이 수채 3점, 바라봤을 때 왼쪽(북)→오른쪽(남)
+  //   If You're Too Shy · Two Heads Are Better Than One · Unmade, 사이 0.4m, 묶음은 벽 가운데 (2026-12-14, Coven of Witches는 중정 가벽 뒷면으로)
+  {
+    const [x] = P(668, 0), z0 = P(0, 567)[1], z1 = P(0, 660)[1];
+    const works = [
+      ["art/kimhaerri_if-youre-too-shy.jpg", "김혜리, If You're Too Shy, 2026, Watercolor on paper, presented in an etched glass frame, 50 × 38.5cm (세로 × 가로) · W12실 서측 벽 1", 0.385, 0.5],
+      ['art/kimhaerri_two-heads.jpg', '김혜리, Two Heads Are Better Than One, 2026, Watercolor on paper, presented in an etched glass frame, 41 × 60cm (세로 × 가로) · W12실 서측 벽 2', 0.6, 0.41],
+      ['art/kimhaerri_unmade.jpg', '김혜리, Unmade, 2026, Watercolor on paper, presented in an etched glass frame, 52 × 39cm (세로 × 가로) · W12실 서측 벽 3', 0.39, 0.52]
+    ];
+    const gap = 0.4, total = works.reduce((t, w) => t + w[2], 0) + gap * (works.length - 1);   // 작품 사이 0.4m (12-14 균등 0.69m에서 좁힘), 묶음은 벽 가운데
+    let cur = (z0 + z1) / 2 - total / 2;   // 북쪽 끝부터 남쪽으로
+    works.forEach(([f, n, w, h]) => { hang(f, n, x - 0.15 - 0.02, cur + w / 2, -Math.PI / 2, w, h); cur += w + gap; });
+  }
+  // Focus 가벽 유리 중정 남 서측 뒷면(남측 면) 가운데: 김혜리 Coven of Witches (2026-12-14 W12실 벽에서 이동)
+  {
+    const yG = YGW, xG = 670 - 0.09 / S;
+    hang('art/kimhaerri_coven-of-witches-v2.jpg', '김혜리, Coven of Witches, 2026, Acrylic and oil on canvas, 112.1 × 112.1cm · Focus 가벽 유리 중정 남 서측 뒷면 (남측)', P(xG, 0)[0] - 1.5, P(0, yG)[1] + 0.25 + 0.02, 0, 1.121, 1.121);
+  }
+  // Focus 가벽 B3 남측 동측 면(안내데스크·엘리베이터 쪽) 가운데: 주유진 The world was all before them (2026-12-14 W12실 서측 벽에서 이동)
+  {
+    const yB3s = 260 + 0.5 / S + CD / S, [x] = P(513, 0), [, z] = P(0, yB3s + 1.5 / S);
+    hang('art/juyujin_the-world-was-all-before-them.jpg', '주유진, The world was all before them (그들 앞에 온 세계가 있었다), 2026, Oil and soft pastel on linen, 112 × 145.5cm (세로 × 가로) · Focus 가벽 B3 남측 동측 면 (안내데스크 쪽)', x + 0.25 + 0.02, z, Math.PI / 2, 1.455, 1.12);
+  }
+  // Focus 가벽 B3 남측 서측 면 가운데: 주유진 The day you think the world has ended (2026-12-14 남측 B–C 외벽에서 이동)
+  {
+    const yB3s = 260 + 0.5 / S + CD / S, [x] = P(513, 0), [, z] = P(0, yB3s + 1.5 / S);
+    hang('art/juyujin_the-day-world-ended.jpg', '주유진, The day you think the world has ended, 2025, Oil and soft pastel on linen, 145.5 × 112.1cm (세로 × 가로) · Focus 가벽 B3 남측 서측 면', x - 0.25 - 0.02, z, -Math.PI / 2, 1.121, 1.455);
+  }
+  // 서측 가벽 (라운지) 1/2·2/2 전시장 쪽(동측) 면 중앙: 김혜리 Cassandra / Annihilation
+  {
+    const onWall = ([x1, y1, x2, y2], file, name, w, h) => {
+      const [ax0, az0] = P(x1, y1), [bx0, bz0] = P(x2, y2), L = Math.hypot(bx0 - ax0, bz0 - az0);
+      const dx = (bx0 - ax0) / L, dz = (bz0 - az0) / L, nx = dz, nz = -dx;   // n = 동측(전시장 쪽) 법선
+      const off = 0.25 + 0.02;
+      hang(file, name, (ax0 + bx0) / 2 + nx * off, (az0 + bz0) / 2 + nz * off, Math.atan2(nx, nz), w, h);
+    };
+    // 가벽 시작점(x1, y1)에서 벽 방향으로 d(m) 지점에 중심을 두고 거는 판 (d < 0 = 시작점 바깥쪽)
+    const onWallAt = ([x1, y1, x2, y2], d, file, name, w, h) => {
+      const [ax0, az0] = P(x1, y1), [bx0, bz0] = P(x2, y2), L = Math.hypot(bx0 - ax0, bz0 - az0);
+      const dx = (bx0 - ax0) / L, dz = (bz0 - az0) / L, nx = dz, nz = -dx, off = 0.25 + 0.02;
+      hang(file, name, ax0 + dx * d + nx * off, az0 + dz * d + nz * off, Math.atan2(nx, nz), w, h);
+    };
+    // 2026-12-14 주유진 40호 2점: 6m 가벽 전체 가운데(두 가벽 이음매)를 사이에 두고 한 쌍으로, 사이 0.5m (12-08 "40호 두 점 간격 좁게" 기준)
+    //   바라봤을 때 왼쪽(남) A tender promise (Yellow 3) = 2/2 쪽, 오른쪽(북) 내가 새가 되는 꿈 3 = 1/2 쪽
+    onWallAt(wallInfo.lounge2, 0.25 + 0.5, 'art/juyujin_a-tender-promise-yellow-3.jpg', '주유진, A tender promise (Yellow 3), 2026, Oil and soft pastel on linen, 80.3 × 100cm (세로 × 가로) · 서측 가벽 (라운지) 2/2', 1.0, 0.803);
+    onWallAt(wallInfo.lounge2, -(0.25 + 0.5), 'art/juyujin_bird-dream-3.jpg', '주유진, 내가 새가 되는 꿈 3, 2026, Oil and soft pastel on linen, 80.5 × 100cm (세로 × 가로) · 서측 가벽 (라운지) 1/2', 1.0, 0.805);
+    onWall(wallInfo.lounge1, 'art/kimhaerri_cassandra.jpg', '김혜리, Cassandra, 2026, Acrylic and oil on canvas, 60 × 120cm (세로 × 가로) · 서측 가벽 (라운지) 1/2', 1.2, 0.6);
+    onWall(wallInfo.lounge2, 'art/kimhaerri_annihilation.jpg', '김혜리, Annihilation, 2026, Acrylic and oil on canvas, 60 × 120cm (세로 × 가로) · 서측 가벽 (라운지) 2/2', 1.2, 0.6);
+  }
+  // Focus 가벽 ㄱ자 가로 북측 면, 세로 가벽에 가리지 않는 구간(약 2.85m) 중앙
+  {
+    const [x1, x2, y] = wallInfo.Lh, [a] = P(x1, 0), [c] = P(x2, 0), z = P(0, y)[1] - 0.25 - 0.02;
+    hang('art/leejonghwan_moss-holding-a-warmth.jpg', '이종환, Moss Holding a Warmth Without a Root, 2026, 134 × 84cm · ㄱ자 가벽 가로 북측 면', (a + c) / 2, z, Math.PI, 0.84, 1.34);
+  }
+  // 기둥 A2 동측 면(전시장 쪽, 폭 1.0m) 가운데: 김서현 Nap 낮잠, 24 × 30cm (2026-12-14)
+  {
+    const [cx, cz] = P(318, 522);
+    hang('art/kimseohyun_nap.jpg', '김서현, Nap 낮잠, 2026, Oil, wax, damar resin, pigment and mixed media on canvas, 24 × 30cm (세로 × 가로) · 기둥 A2 동측 면', cx + CW / 2 + 0.02, cz, Math.PI / 2, 0.3, 0.24);
+  }
+  // Focus 가벽 ㄱ자 가로 남측 면(뒷편): 김서현 2점, 바라봤을 때 왼쪽(서) Harp boi 하프 보이 → 오른쪽(동) 촛불을 쥐고…, 양 끝 여백과 사이 간격 같게 (2026-12-14)
+  //   사진 비율이 규격보다 약간 납작함 (Harp boi 0.64 vs 0.72, 촛불 0.65 vs 0.67) → 규격 크기 판에 맞춰 늘려 보임
+  {
+    const [x1, x2, y] = wallInfo.Lh, xa = P(x1 - 0.5 / S, 0)[0], xb = P(x2, 0)[0], z = P(0, y)[1] + 0.25 + 0.02;
+    const works = [
+      ['art/kimseohyun_harp-boi.jpg', '김서현, Harp boi 하프 보이, 2026, Oil, wax, damar resin, pigment and mixed media on wood panel, 65.1 × 90.9cm (세로 × 가로) · ㄱ자 가벽 가로 남측 면 1', 0.909, 0.651],
+      ['art/kimseohyun_holding-a-candle.jpg', '김서현, 촛불을 쥐고 밤의 가시덤불을 지나 더 깊이 가보자, 2026, Oil on canvas, 60.5 × 90.5cm (세로 × 가로) · ㄱ자 가벽 가로 남측 면 2', 0.905, 0.605]
+    ];
+    const gap = (xb - xa - works.reduce((t, w) => t + w[2], 0)) / (works.length + 1);
+    let cur = xa + gap;
+    works.forEach(([f, n, w, h]) => { hang(f, n, cur + w / 2, z, 0, w, h); cur += w + gap; });
+  }
+  // Focus 가벽 ㄱ자 세로 서측 면(뒷편) 가운데: 김서현 기둥 아래 드로잉북, 72.7 × 53cm (2026-12-14)
+  //   사진 비율(약 1.51)이 규격 비율(1.37)보다 길어 판에 맞춰 세로로 약간 눌려 보임
+  {
+    const [x, y1, y2] = wallInfo.Lv;
+    hang('art/kimseohyun_drawing-book-under-pillar.jpg', '김서현, 기둥 아래 드로잉북, 2026, printed sher, fragment, mixed media on wood frame, 72.7 × 53cm (세로 × 가로) · ㄱ자 가벽 세로 서측 면', P(x, 0)[0] - 0.25 - 0.02, P(0, (y1 + y2) / 2)[1], -Math.PI / 2, 0.53, 0.727);
+  }
+  // Focus 가벽 ㄱ자 세로 동측 면 중앙: 이종환 A Tip Turning, Almost Unnoticed (52 × 37cm, 세로 × 가로)
+  {
+    const [x, y1, y2] = wallInfo.Lv;
+    hang('art/leejonghwan_a-tip-turning.jpg', '이종환, A Tip Turning, Almost Unnoticed, 2026, 52 × 37cm · ㄱ자 가벽 세로 동측 면', P(x, 0)[0] + 0.25 + 0.02, P(0, (y1 + y2) / 2)[1], Math.PI / 2, 0.37, 0.52);
+  }
+  // 이종환 직립한 회화: 패널 + 뒤쪽 나무 받침 다리 2개. 이미지는 출품작 리스트 썸네일(저해상도) 패널을 원근 보정해 사용
+  //   rot: 그림 면이 향하는 방향 (π/2 = 동쪽), 다리는 그림 반대쪽
+  const standee = (file, name, px, pz, rot, w, h) => {
+    const d = 0.035;
+    const tex = new THREE.TextureLoader().load(file);
+    tex.encoding = THREE.sRGBEncoding;
+    const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+    const back = new THREE.MeshStandardMaterial({ color: 0xcdb68e, roughness: 0.9 });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [back, back, back, back, face, back]);
+    m.position.set(px, h / 2 + 0.01, pz); m.rotation.y = rot; m.castShadow = true;
+    m.userData = { name, size: [w, d, h], drag: 'floor' };
+    scene.add(m); parts.push(m);
+    const wood = new THREE.MeshStandardMaterial({ color: 0xb8925f, roughness: 0.9 });
+    // 다리: 패널 뒷면 윗부분에서 뒤쪽 바닥으로 안쪽으로 오목한 호(패널 쪽으로 휘어 내려가다 바닥에서 뒤로 뻗음)를 그리며 내려가는 원형 단면 곡선 2개
+    const g = new THREE.Group(); g.position.set(px, 0, pz); g.rotation.y = rot; scene.add(g);
+    [-1, 1].forEach(sd => {
+      const off = sd * (w / 2 - 0.06), z0 = -d / 2 - 0.015;
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(off, h * 0.72, z0),          // 패널 뒷면 접합부
+        new THREE.Vector3(off, 0.12, -0.06),           // 오목한 호: 패널 아래쪽으로 당겨짐
+        new THREE.Vector3(off, 0.01, -0.5));           // 바닥 접지
+      const leg = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.018, 8, false), wood);
+      leg.castShadow = true; g.add(leg);
+    });
+    m.userData.fol = [g];   // 드래그 시 다리도 함께 이동
+    return m;
+  };
+  // 이종환 입체작품 4점(Silent Observer, Threshold Guard, What the Freeze Finally Thawed, Thawing in the Open Field) 표시 여부 — 2026-12-14 요청으로 일단 숨김 (true로 바꾸면 다시 표시)
+  const LJH3D = true;
+  // 이종환 Silent Observer — 175 × 62.5cm, ㄱ자 가벽 세로 동측 면 앞 0.6m, 동쪽을 향함, A Tip Turning과 겹치지 않게 북쪽으로 0.85m 비킴 (2026-12-08 다시 세움)
+  if (LJH3D) {
+    const [x, y1, y2] = wallInfo.Lv;
+    standee('art/leejonghwan_silent-observer.jpg', '이종환, Silent Observer, 2025, Engraving and watercolor on panel, iron ball, 175 × 62.5cm · ㄱ자 가벽 세로 동측 면 앞',
+      P(x, 0)[0] + 0.25 + 0.6, P(0, (y1 + y2) / 2)[1] - 0.85, Math.PI / 2, 0.625, 1.75);
+  }
+  // 이종환 Threshold Guard — 165 × 71cm, B2 기둥 동측 면 앞 0.6m, 북동쪽을 향함 (동쪽에서 북쪽으로 45° 회전)
+  if (LJH3D) standee('art/leejonghwan_threshold-guard.jpg', '이종환, Threshold Guard, 2025, Engraving and watercolor on panel, iron ball, 165 × 71cm · B2 기둥 동측 앞',
+    P(513, 0)[0] + CW / 2 + 0.6, P(0, 518)[1], Math.PI * 3 / 4, 0.71, 1.65);
+  // 김혜리 Coven of Witches (W12실 서측 벽)는 2026-12-08 요청으로 일단 내림
+  // 북측 전면벽 (SS1 앞) 남측 면: 바라봤을 때 왼쪽(서) 주유진 움직임들이 빛난다, 오른쪽(동) My soul too sings the songs of the beloved
+  //   양 끝 여백과 작품 사이 간격을 모두 같게 (2026-12-14, 이전 김혜리 3점 배치와 같은 균등 방식)
+  {
+    const z = P(0, 260 + 0.25 / S)[1] + 0.25 + 0.02, xa = P(XSSW, 0)[0], xb = P(513, 0)[0] - CW / 2;
+    const w1 = 0.727, w2 = 2.572, gap = (xb - xa - w1 - w2) / 3, x0 = xa + gap;
+    hang('art/juyujin_movements-shine.jpg', '주유진, 움직임들이 빛난다, 2026, Oil and soft pastel on linen, 60.6 × 72.7cm (세로 × 가로) · 북측 전면벽 (SS1 앞) 1', x0 + w1 / 2, z, 0, w1, 0.606);
+    hang('art/juyujin_my-soul-too-sings.jpg', '주유진, My soul too sings the songs of the beloved, 2023, Oil, pastel on linen, 112.2 × 257.2cm (세로 × 가로) · 북측 전면벽 (SS1 앞) 2', x0 + w1 + gap + w2 / 2, z, 0, w2, 1.122);
+  }
+  // (김혜리 숨김 중) 북측 전면벽 (SS1 앞) 남측 면: 바라봤을 때 왼쪽(서)→오른쪽(동) 김혜리 Coven of Witches, Wenteltrap, Perfunctory Loops, 간격 균등 (2026-12-08 라운지 가벽과 맞바꿈)
+  //   사용 구간: 벽 서쪽 끝(XSSW) ~ B3 기둥 서측 면
+  {
+    const z = P(0, 260 + 0.25 / S)[1] + 0.25 + 0.02, xa = P(XSSW, 0)[0], xb = P(513, 0)[0] - CW / 2;
+    const works = [
+      ['art/kimhaerri_coven-of-witches-v2.jpg', '김혜리, Coven of Witches, 2026, Acrylic and oil on canvas, 112.1 × 112.1cm · 북측 전면벽 (SS1 앞)', 1.121, 1.121],
+      ['art/kimhaerri_wenteltrap.jpg', '김혜리, Wenteltrap, 2026, Oil on canvas, 116.8 × 91cm (세로 × 가로) · 북측 전면벽 (SS1 앞)', 0.91, 1.168],
+      ['art/kimhaerri_perfunctory-loops.jpg', '김혜리, Perfunctory Loops, 2026, Oil on canvas, 116.8 × 91cm (세로 × 가로) · 북측 전면벽 (SS1 앞)', 0.91, 1.168]
+    ];
+    const gap = (xb - xa - works.reduce((t, w) => t + w[2], 0)) / (works.length + 1);
+    let cur = xa + gap;
+    works.forEach(([f, n, w, h]) => { hang(f, n, cur + w / 2, z, 0, w, h); cur += w + gap; });
+  }
+  // 이종환, What the Freeze Finally Thawed — 기둥 회화 188 × 42 × 42cm, 유리 중정 남 서측 유리(전시장 쪽) 앞 0.3m에 바닥 직립
+  //   이미지는 출품작 리스트 썸네일(저해상도)에서 패널 부분만 잘라 네 면에 적용
+  if (LJH3D) {
+    const tex = new THREE.TextureLoader().load('art/leejonghwan_what-the-freeze.jpg');
+    tex.encoding = THREE.sRGBEncoding;
+    const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.9 });
+    const [gx] = P(670, 0), [, gz] = P(0, (452 + 568) / 2), w = 0.42, h = 1.88;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), [face, face, wood, wood, face, face]);
+    m.position.set(gx - 0.09 - 0.3 - w / 2, h / 2, gz); m.castShadow = true;
+    m.userData = { name: '이종환, What the Freeze Finally Thawed, 2026, Engraving and watercolor on panel, iron ball, mushroom, surgical needle and thread, pendulum weight, 188 × 42 × 42cm · 유리 중정 남 유리 앞', size: [w, w, h], drag: 'floor' };
+    scene.add(m); parts.push(m);
+  }
+  // 이종환, Thawing in the Open Field — 기둥 회화 220 × 29 × 29cm (나무 받침대 포함 추정)
+  //   위치: Focus 가벽 ㄱ자 (세로)의 북쪽 끝에서 0.6m 띄워 가벽 중심선 위에 바닥 직립 (2026-12-08 B3 남측에서 이동)
+  if (LJH3D) {
+    const tex = new THREE.TextureLoader().load('art/leejonghwan_thawing-open-field.jpg');
+    tex.encoding = THREE.sRGBEncoding;
+    const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+    const top = new THREE.MeshStandardMaterial({ color: 0xd9d4c8, roughness: 0.9 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.9 });
+    const w = 0.29, tx = P(wallInfo.Lv[0], 0)[0], tz = P(0, wallInfo.Lv[2])[1] - 0.6 - w / 2, H0 = 2.2, base = 0.48, ph = H0 - base;
+    const name = '이종환, Thawing in the Open Field, 2026, Engraving and watercolor on panel, iron ball, mushroom, surgical needle and thread, pendulum weight, 220 × 29 × 29cm · ㄱ자 가벽 세로 북쪽 끝 앞';
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, ph, w), [face, face, top, top, face, face]);
+    m.position.set(tx, base + ph / 2, tz); m.castShadow = true;
+    const fol = []; m.userData = { name, size: [w, w, H0], drag: 'floor', fol }; scene.add(m); parts.push(m);
+    // 나무 받침대: 기둥 4개 + 위·아래 테두리 (작품과 함께 이동)
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => fol.push(box('받침대', tx + sx * (w / 2 - 0.02), tz + sz * (w / 2 - 0.02), 0.035, 0.035, base, wood, 0, 0, false)));
+    [0.02, base - 0.04].forEach(y => fol.push(box('받침대', tx, tz - w / 2 + 0.02, w, 0.03, 0.03, wood, y, 0, false), box('받침대', tx, tz + w / 2 - 0.02, w, 0.03, 0.03, wood, y, 0, false), box('받침대', tx - w / 2 + 0.02, tz, 0.03, w, 0.03, wood, y, 0, false), box('받침대', tx + w / 2 - 0.02, tz, 0.03, w, 0.03, wood, y, 0, false)));
+  }
+}
+
+// 그리드
+const gridGrp = new THREE.Group(); scene.add(gridGrp);
+const gx = [['A',260],['B',513],['C',747],['D',978]], gy = [['4',182],['3',293],['2',518],['1',657]];
+const gMat = new THREE.LineDashedMaterial({ color: 0xbdbdbd, dashSize: 0.6, gapSize: 0.3, transparent: true, opacity: 0.6 });
+const gLab = [];
+function gline(a, b) { const g = new THREE.BufferGeometry().setFromPoints([a, b]); const l = new THREE.Line(g, gMat); l.computeLineDistances(); gridGrp.add(l); }
+gx.forEach(([t, x]) => { const [a] = P(x, 0); const z0 = P(0, 182)[1] - 2.5, z1 = P(0, 688)[1] + 2; gline(new THREE.Vector3(a, 0.02, z0), new THREE.Vector3(a, 0.02, z1)); gLab.push({ t, p: [a, 0.02, z0 - 0.6] }); });
+gy.forEach(([t, y]) => { const [, b] = P(0, y); const x0 = P(205, 0)[0] - 4, x1 = P(1000, 0)[0] + 2; gline(new THREE.Vector3(x0, 0.02, b), new THREE.Vector3(x1, 0.02, b)); gLab.push({ t, p: [x0 - 0.6, 0.02, b] }); });
+
+// 라벨
+const L3 = (t, x, y, h = H + 0.4) => { const [a, b] = P(x, y); return { t, p: [a, h, b] }; };
+const labs = [
+  L3('전시 공간', 470, 420, 0.3), L3('계단 출입구', 305, 246), L3('계단 SS1', 500, 215), L3('카리프트', 890, 258),
+  L3('유리 중정', 735, 350), L3('유리 중정', 735, 510), L3('유리 통로', 735, 425, 0.3), L3('엘리베이터', 640, 222, 2.5), L3('안내데스크', 548, 268, 1.5), L3('라운지', 275, 400, 1.7), L3('ㄱ자 가벽', 440, 500, 3.0), L3('가벽', 513, 330, 3.0), L3('수공당', 900, 430, 0.3), L3('화장실', 735, 265, 2.4), L3('W12 실', 709, 612)];
+const mk = (o, cls) => { const d = document.createElement('div'); d.className = cls; d.textContent = o.t; lbBox.appendChild(d); o.el = d; };
+labs.forEach(o => mk(o, 'lb')); gLab.forEach(o => mk(o, 'gb'));
+
+// 중심
+const bb = new THREE.Box3().setFromObject(floor), C = bb.getCenter(new THREE.Vector3());
+sun.position.set(C.x - 14, 30, C.z + 20); sun.target.position.copy(C);
+
+// 선택
+const sel = new THREE.BoxHelper(undefined, 0xe4002b); sel.visible = false; scene.add(sel);
+const selBox = document.getElementById('sel'), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(e) {
+  const r = cv.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, cam);
+  const hit = ray.intersectObjects(parts)[0];
+  if (!hit) { sel.visible = false; selBox.innerHTML = '<b>선택한 요소 없음</b><span class="note">작품이나 벽·기둥을 클릭하면 정보가 표시됩니다.</span>'; return; }
+  const o = hit.object, u = o.userData, [w, d, h] = u.size;
+  sel.setFromObject(o); sel.visible = true;
+  const b = document.createElement('b'); b.textContent = u.name;
+  const s = document.createElement('span'); s.textContent = `${w.toFixed(2)} × ${d.toFixed(2)} m · 높이 ${h.toFixed(2)} m`;
+  selBox.replaceChildren(b, s);
+}
+
+// 작품 이동 (드래그 앤 드롭): 벽 작품은 벽 면을 따라(다른 벽으로도), 바닥 작품·좌대는 바닥을 따라 이동. 높이는 유지
+const tMove = document.getElementById('t-move'), mvBox = document.getElementById('mv'), mvMsg = document.getElementById('mv-msg');
+const drags = parts.filter(o => o.userData.drag);
+const solids = []; scene.traverse(o => { if (o.isMesh && !o.userData.drag) solids.push(o); });
+const LS = 'focus2027-art-pos-v1', dPlane = new THREE.Plane(), dHit = new THREE.Vector3(), up3 = new THREE.Vector3(0, 1, 0);
+let dg = null;
+// 실행 취소 / 다시 실행: 이동 전 상태(작품 + 함께 움직이는 받침·조각)를 쌓아 둠
+const undoS = [], redoS = [], undoBtn = document.getElementById('mv-undo');
+const snap = list => list.map(o => ({ o, p: o.position.clone(), r: o.rotation.y, f: (o.userData.fol || []).map(m => [m.position.clone(), m.rotation.y]) }));
+const restore = st => st.forEach(({ o, p, r, f }) => { o.position.copy(p); o.rotation.y = r; (o.userData.fol || []).forEach((m, i) => { m.position.copy(f[i][0]); m.rotation.y = f[i][1]; }); });
+const home = snap(drags);
+const involved = st => st.map(x => x.o);
+const syncUndo = () => { undoBtn.disabled = !undoS.length; };
+const pushUndo = st => { undoS.push(st); if (undoS.length > 100) undoS.shift(); redoS.length = 0; syncUndo(); };
+// 이동·회전: 함께 움직이는 받침·조각은 작품 중심을 축으로 같이 돌고 같이 옮겨짐
+const moveTo = (o, x, z, r) => {
+  const dr = r - o.rotation.y, c = Math.cos(dr), sn = Math.sin(dr), ox = o.position.x, oz = o.position.z;
+  (o.userData.fol || []).forEach(f => {
+    const rx = f.position.x - ox, rz = f.position.z - oz;
+    f.position.x = x + rx * c + rz * sn; f.position.z = z - rx * sn + rz * c; f.rotation.y += dr;
+  });
+  o.position.x = x; o.position.z = z; o.rotation.y = r;
+};
+// 회전 손잡이: 바닥 작품을 고르면 발밑에 빨간 고리가 나타나고, 고리를 끌면 방향이 돌아감 (Shift = 15° 단위)
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 64), new THREE.MeshBasicMaterial({ color: 0xe4002b, transparent: true, opacity: 0.85, depthTest: false, side: THREE.DoubleSide }));
+ring.rotation.x = -Math.PI / 2; ring.renderOrder = 10; ring.visible = false; scene.add(ring);
+let ringFor = null;
+const bbx = new THREE.Box3(), bsz = new THREE.Vector3();
+const placeRing = o => {
+  ringFor = o && o.userData.drag === 'floor' && tMove.checked ? o : null;
+  ring.visible = !!ringFor; if (!ringFor) return;
+  bbx.setFromObject(o); (o.userData.fol || []).forEach(f => bbx.expandByObject(f)); bbx.getSize(bsz);
+  const rad = Math.max(0.35, Math.hypot(bsz.x, bsz.z) / 2 + 0.15);
+  ring.scale.set(rad, rad, 1); ring.position.set(o.position.x, bbx.min.y + 0.015, o.position.z);
+};
+const angAt = (cx, cz) => Math.atan2(dHit.x - cx, dHit.z - cz);
+const snapAng = (r, on) => on ? Math.round(r / (Math.PI / 12)) * (Math.PI / 12) : r;
+// 2026-12-14 사용자가 브라우저에서 옮긴 위치를 원본에 고정 (이동 내역 복사 12점 + Threshold Guard 재이동, x·z m, 방향 rad) — 이후 '처음 배치로'도 이 위치로 돌아감
+const FIXED = {
+  "이승희, Midnight Train (P.S I Love You), 2024, Acrylic and epoxy putty on canvas, 120 × 90cm (세로 × 가로) · 외벽 (남측 서측 구간) 1": [4.411, 21.077, 3.1416],
+  "김서현, Winter Sower 윈터소버, 2026, Oil on canvas, 53 × 73cm (세로 × 가로) · 외벽 (서측 사선) 1": [-0.209, 13.243, 1.7231],
+  "김서현, Deep Sleep 깊은 잠, 2026, Oil on canvas, 37.5 × 37.5cm · 외벽 (서측 사선) 2": [-0.04, 14.338, 1.7231],
+  "주유진, The day you think the world has ended, 2025, Oil and soft pastel on linen, 145.5 × 112.1cm (세로 × 가로) · Focus 가벽 B3 남측 서측 면": [10.962, 6.485, -1.5708],
+  "주유진, A tender promise (Yellow 3), 2026, Oil and soft pastel on linen, 80.3 × 100cm (세로 × 가로) · 서측 가벽 (라운지) 2/2": [2.754, 9.123, 1.591],
+  "주유진, 내가 새가 되는 꿈 3, 2026, Oil and soft pastel on linen, 80.5 × 100cm (세로 × 가로) · 서측 가벽 (라운지) 1/2": [2.682, 5.573, 1.591],
+  "이종환, Silent Observer, 2025, Engraving and watercolor on panel, iron ball, 175 × 62.5cm · ㄱ자 가벽 세로 동측 면 앞": [2.739, 13.592, 2.5465],
+  "이종환, Threshold Guard, 2025, Engraving and watercolor on panel, iron ball, 165 × 71cm · B2 기둥 동측 앞": [9.289, 11.67, 1.6446],
+  "주유진, 움직임들이 빛난다, 2026, Oil and soft pastel on linen, 60.6 × 72.7cm (세로 × 가로) · 북측 전면벽 (SS1 앞) 1": [2.708, 6.84, 1.591],
+  "주유진, My soul too sings the songs of the beloved, 2023, Oil, pastel on linen, 112.2 × 257.2cm (세로 × 가로) · 북측 전면벽 (SS1 앞) 2": [8.796, 3.984, 0],
+  "이종환, What the Freeze Finally Thawed, 2026, Engraving and watercolor on panel, iron ball, mushroom, surgical needle and thread, pendulum weight, 188 × 42 × 42cm · 유리 중정 남 유리 앞": [14.847, 15.942, 0],
+  "이종환, Thawing in the Open Field, 2026, Engraving and watercolor on panel, iron ball, mushroom, surgical needle and thread, pendulum weight, 220 × 29 × 29cm · ㄱ자 가벽 세로 북쪽 끝 앞": [5.736, 4.448, 0]
+};
+drags.forEach(o => { const v = FIXED[o.userData.name]; if (v) moveTo(o, v[0], v[1], v[2]); });
+home.splice(0, home.length, ...snap(drags));
+const save = () => {
+  const out = {};
+  home.forEach(({ o, p, r }) => { if (o.position.distanceTo(p) > 0.001 || Math.abs(o.rotation.y - r) > 0.001) out[o.userData.name] = [+o.position.x.toFixed(3), +o.position.z.toFixed(3), +o.rotation.y.toFixed(4)]; });
+  try { localStorage.setItem(LS, JSON.stringify(out)); } catch (e) {}
+  return out;
+};
+try {
+  const got = {};   // 공유용: 보는 사람 브라우저의 이동 기록은 쓰지 않음
+  drags.forEach(o => { const v = got[o.userData.name]; if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) moveTo(o, v[0], v[1], v[2]); });
+} catch (e) {}
+// 공유용: 사용자가 옮긴 작품의 위치 문구를 실제 자리로 고치고, 내부 확인 메모는 지움
+{
+  const RELABEL = {
+    '주유진, 움직임들이 빛난다': '서측 가벽 (라운지)',
+    '이종환, Silent Observer': 'A2 기둥 북쪽, 라운지 입구 앞',
+    '이종환, Threshold Guard': 'ㄱ자 가벽 세로 북쪽 끝 동쪽',
+    '이종환, What the Freeze Finally Thawed': '유리 중정 남 서측 가벽 서쪽 끝 앞',
+    '이종환, Thawing in the Open Field': '북측 전면벽 (SS1 앞) 서쪽 끝 앞'
+  };
+  parts.forEach(o => {
+    const u = o.userData; if (!u || !u.name) return;
+    u.name = u.name.replace(' (규격 확인 필요)', '');
+    for (const k in RELABEL) if (u.name.startsWith(k)) u.name = u.name.split(' · ')[0] + ' · ' + RELABEL[k];
+  });
+  // 작품 목록: 작가별, 누르면 해당 작품을 선택해 보여 줌
+  const ORDER = ['주유진', '이승희', '김혜리', '이종환', '김서현'];
+  const arts = parts.filter(o => o.userData && /^(주유진|이승희|김혜리|이종환|김서현), /.test(o.userData.name || ''));
+  const box = document.getElementById('works');
+  const h = document.createElement('b'); h.textContent = `출품작 배치 (${arts.length}점)`; box.append(h);
+  ORDER.forEach(a => {
+    const list = arts.filter(o => o.userData.name.startsWith(a + ', '));
+    if (!list.length) return;
+    const t = document.createElement('h3'); t.textContent = `${a} (${list.length})`; box.append(t);
+    list.forEach(o => {
+      const [main, loc] = o.userData.name.split(' · '), title = main.slice(a.length + 2).split(', ')[0];
+      const bt = document.createElement('button'); bt.type = 'button';
+      const sm = document.createElement('small'); sm.textContent = loc || '';
+      bt.append(title, sm);
+      bt.addEventListener('click', () => {
+        sel.setFromObject(o); sel.visible = true;
+        const b = document.createElement('b'); b.textContent = main;
+        const sp = document.createElement('span'); sp.className = 'note'; sp.textContent = loc || '';
+        selBox.replaceChildren(b, sp);
+        const p = o.getWorldPosition(new THREE.Vector3());
+        ctl.target.copy(p); cam.position.set(p.x + 4, p.y + 4, p.z + 4); ctl.update();
+      });
+      box.append(bt);
+    });
+  });
+}
+const rayAt = e => {
+  const r = cv.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, cam);
+};
+const showSel = (o, what) => {
+  sel.setFromObject(o); sel.visible = true;
+  const b = document.createElement('b'); b.textContent = o.userData.name;
+  const sp = document.createElement('span'); sp.textContent = `${what} · 놓으면 위치가 저장됩니다`;
+  selBox.replaceChildren(b, sp);
+};
+stage.addEventListener('pointerdown', e => {
+  if (!tMove.checked || e.button !== 0 || e.target !== cv) return;
+  rayAt(e);
+  if (ringFor && ray.intersectObject(ring)[0]) {
+    e.stopPropagation(); e.preventDefault();
+    const o = ringFor;
+    dPlane.setFromNormalAndCoplanarPoint(up3, ring.position); ray.ray.intersectPlane(dPlane, dHit);
+    dg = { o, rot: true, a0: angAt(o.position.x, o.position.z), r0: o.rotation.y, before: snap([o]) };
+    try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+    showSel(o, '회전 중'); return;
+  }
+  const hit = ray.intersectObjects(parts)[0];
+  if (!hit || !hit.object.userData.drag) { placeRing(null); return; }
+  e.stopPropagation(); e.preventDefault();
+  const o = hit.object, rot = e.shiftKey && o.userData.drag === 'floor';
+  dPlane.setFromNormalAndCoplanarPoint(up3, o.position);
+  ray.ray.intersectPlane(dPlane, dHit);
+  dg = { o, rot, a0: angAt(o.position.x, o.position.z), r0: o.rotation.y, off: o.position.clone().sub(dHit), skip: new Set([o, ...(o.userData.fol || [])]), before: snap([o]) };
+  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+  showSel(o, rot ? '회전 중' : '이동 중'); placeRing(o);
+}, true);
+addEventListener('pointermove', e => {
+  if (!dg) return;
+  rayAt(e);
+  const o = dg.o;
+  if (dg.rot) {
+    if (!ray.ray.intersectPlane(dPlane, dHit)) return;
+    moveTo(o, o.position.x, o.position.z, snapAng(dg.r0 + angAt(o.position.x, o.position.z) - dg.a0, e.shiftKey && !!ringFor && dg.o === ringFor && !dg.off));
+  } else if (o.userData.drag === 'wall') {
+    const hit = ray.intersectObjects(solids).find(h => !dg.skip.has(h.object) && h.face && Math.abs(h.face.normal.clone().transformDirection(h.object.matrixWorld).y) < 0.3);
+    if (!hit) return;
+    const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); n.y = 0; n.normalize();
+    moveTo(o, hit.point.x + n.x * 0.021, hit.point.z + n.z * 0.021, Math.atan2(n.x, n.z));
+  } else {
+    if (!ray.ray.intersectPlane(dPlane, dHit)) return;
+    moveTo(o, dHit.x + dg.off.x, dHit.z + dg.off.z, o.rotation.y);
+  }
+  sel.setFromObject(o); if (ringFor === o) placeRing(o);
+});
+const endDrag = () => {
+  if (!dg) return;
+  const o = dg.o, before = dg.before; dg = null;
+  if (o.position.distanceTo(before[0].p) > 0.001 || Math.abs(o.rotation.y - before[0].r) > 0.001) pushUndo(before);
+  save();
+  const b = document.createElement('b'); b.textContent = o.userData.name;
+  const sp = document.createElement('span'); sp.textContent = `방향 ${((Math.round(o.rotation.y * 180 / Math.PI) % 360) + 360) % 360}° · 이 브라우저에 저장됨`;
+  selBox.replaceChildren(b, sp); placeRing(o);
+};
+addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
+tMove.addEventListener('change', () => {
+  mvBox.classList.toggle('on', tMove.checked); cv.classList.toggle('mv', tMove.checked);
+  if (tMove.checked) document.getElementById('info').open = true;
+  if (!tMove.checked) placeRing(null);
+});
+document.getElementById('mv-reset').addEventListener('click', () => {
+  pushUndo(snap(drags));
+  restore(home); restore(home.filter(h => !(h.o.userData.fol || []).length));
+  placeRing(null);
+  try { localStorage.removeItem(LS); } catch (e) {}
+  sel.visible = false; mvMsg.textContent = '처음 배치로 되돌렸습니다.';
+});
+const undoMove = redo => {
+  if (dg) return;
+  const from = redo ? redoS : undoS, to = redo ? undoS : redoS;
+  const st = from.pop(); if (!st) return;
+  to.push(snap(involved(st))); restore(st); save(); syncUndo();
+  sel.visible = false; placeRing(null);
+  mvMsg.textContent = redo ? '다시 실행했습니다.' : '실행 취소했습니다. (다시 실행: Ctrl+Shift+Z 또는 Ctrl+Y)';
+};
+undoBtn.addEventListener('click', () => undoMove(false));
+addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoMove(false); }
+  else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); undoMove(true); }
+});
+document.getElementById('mv-copy').addEventListener('click', async () => {
+  const out = save(), lines = Object.entries(out).map(([k, v]) => `${k}\n  x ${v[0]} m, z ${v[1]} m, 방향 ${Math.round(v[2] * 180 / Math.PI)}°`);
+  const txt = lines.length ? `Focus 2027 설치플랜 3D · 작품 이동 내역 (${lines.length}점)\n` + lines.join('\n') + '\n\nJSON ' + JSON.stringify(out) : '이동한 작품이 없습니다.';
+  try { await navigator.clipboard.writeText(txt); mvMsg.textContent = lines.length ? `${lines.length}점의 이동 내역을 복사했습니다. 대화창에 붙여 넣으면 원본에 반영할 수 있습니다.` : '이동한 작품이 없습니다.'; }
+  catch (e) { mvMsg.textContent = '복사가 막혀 있습니다. 브라우저 권한을 확인해 주세요.'; }
+});
+
+// 시점
+let mode = 'aerial', tween = null, yaw = 0, pitch = 0;
+const walkPos = new THREE.Vector3();
+const views = {
+  aerial: () => ({ pos: new THREE.Vector3(C.x - 16, 24, C.z + 24), tgt: C.clone() }),
+  top: () => ({ pos: new THREE.Vector3(C.x, 44, C.z + 0.01), tgt: C.clone() })
+};
+const btns = { aerial: 'v-aerial', top: 'v-top', walk: 'v-walk' };
+const pad = document.getElementById('pad'), hint = document.getElementById('hint');
+function setMode(m) {
+  mode = m;
+  for (const k in btns) document.getElementById(btns[k]).setAttribute('aria-pressed', k === m);
+  pad.style.display = m === 'walk' ? 'grid' : 'none';
+  hint.textContent = m === 'walk' ? '드래그로 둘러보기 · W A S D / 방향키로 이동' : '드래그 회전 · 휠 확대 · 우클릭 이동 · 클릭하면 작품 정보';
+  if (m === 'walk') {
+    ctl.enabled = false; tween = null;
+    const [a, b] = P(430, 640); walkPos.set(a, 1.6, b); yaw = 0; pitch = 0;
+  } else {
+    ctl.enabled = true;
+    const v = views[m]();
+    if (reduce) { cam.position.copy(v.pos); ctl.target.copy(v.tgt); }
+    else tween = { t0: performance.now(), p0: cam.position.clone(), q0: ctl.target.clone(), v };
+  }
+}
+for (const k in btns) document.getElementById(btns[k]).addEventListener('click', () => setMode(k));
+const ini = views.aerial(); cam.position.copy(ini.pos); ctl.target.copy(ini.tgt);
+
+// 토글
+document.getElementById('t-label').addEventListener('change', e => lbBox.style.display = e.target.checked ? '' : 'none');
+document.getElementById('t-grid').addEventListener('change', e => { gridGrp.visible = e.target.checked; gLab.forEach(o => o.off = !e.target.checked); });
+document.getElementById('t-cut').addEventListener('change', e => {
+  const k = e.target.checked ? 1.2 / H : 1;
+  tall.forEach(m => { m.scale.y = k; m.position.y = m.userData.h * k / 2; });
+  cutHide.forEach(m => m.visible = !e.target.checked);
+  sel.visible = false;
+});
+
+// 입력
+const keys = {}, padKey = {};
+addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+pad.querySelectorAll('button').forEach(b => {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); padKey[b.dataset.k] = true; });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, () => padKey[b.dataset.k] = false));
+});
+let down = null;
+cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY }; });
+cv.addEventListener('pointermove', e => {
+  if (!down || mode !== 'walk') return;
+  yaw += (e.clientX - down.lx) * 0.004; pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.clientY - down.ly) * 0.004));
+  down.lx = e.clientX; down.ly = e.clientY;
+});
+cv.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) pick(e); down = null; });
+ctl.addEventListener('start', () => { tween = null; });
+
+// 크기
+const ro = new ResizeObserver(() => {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+});
+ro.observe(stage);
+if (innerWidth < 600) document.getElementById('info').open = false;
+
+// 루프
+const v3 = new THREE.Vector3();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (tween) {
+    const t = Math.min(1, (now - tween.t0) / 700), e = 1 - (1 - t) ** 3;
+    cam.position.lerpVectors(tween.p0, tween.v.pos, e); ctl.target.lerpVectors(tween.q0, tween.v.tgt, e);
+    if (t === 1) tween = null;
+  }
+  if (mode === 'walk') {
+    const f = (keys.w || keys.arrowup || padKey.f ? 1 : 0) - (keys.s || keys.arrowdown || padKey.b ? 1 : 0);
+    const s = (keys.d || keys.arrowright || padKey.r ? 1 : 0) - (keys.a || keys.arrowleft || padKey.l ? 1 : 0);
+    const sp = 2.6 * dt;
+    walkPos.x += (Math.sin(yaw) * f + Math.cos(yaw) * s) * sp;
+    walkPos.z += (-Math.cos(yaw) * f + Math.sin(yaw) * s) * sp;
+    walkPos.x = Math.max(bb.min.x + 0.4, Math.min(bb.max.x - 0.4, walkPos.x));
+    walkPos.z = Math.max(bb.min.z + 0.4, Math.min(bb.max.z - 0.4, walkPos.z));
+    cam.position.copy(walkPos);
+    cam.lookAt(walkPos.x + Math.sin(yaw) * Math.cos(pitch), walkPos.y + Math.sin(pitch), walkPos.z - Math.cos(yaw) * Math.cos(pitch));
+  } else ctl.update();
+  renderer.render(scene, cam);
+  const W = stage.clientWidth, Hh = stage.clientHeight;
+  for (const o of labs.concat(gLab)) {
+    v3.set(...o.p).project(cam);
+    const vis = !o.off && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
+    o.el.style.display = vis ? '' : 'none';
+    if (vis) { o.el.style.left = ((v3.x + 1) / 2 * W) + 'px'; o.el.style.top = ((1 - v3.y) / 2 * Hh) + 'px'; }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+}
+</script>
+</body>
+</html>
